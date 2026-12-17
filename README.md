@@ -112,14 +112,14 @@ helm version
 ## Build the Docker Image
 
 ```bash
-docker build -t shlshm75/quakewatch:1.1 .
+docker build -t shlshm75/quakewatch:1.2 .
 docker images | grep quakewatch
 ```
 
 Docker Desktop's Kubernetes can use locally built images, so a push is not needed for local use. Optionally push to Docker Hub:
 
 ```bash
-docker push shlshm75/quakewatch:1.1
+docker push shlshm75/quakewatch:1.2
 ```
 
 ---
@@ -136,7 +136,7 @@ kubectl get deployment,rs,pods,svc,cronjob
 Upgrade, roll back and uninstall:
 
 ```bash
-helm upgrade quakewatch ./quakewatch
+helm upgrade quakewatch ./quakewatch --reset-values
 helm history quakewatch
 helm rollback quakewatch 1
 helm uninstall quakewatch
@@ -197,7 +197,7 @@ kubectl get pods -w
 Rolling update:
 
 ```bash
-helm upgrade quakewatch ./quakewatch --set image.tag=1.2
+helm upgrade quakewatch ./quakewatch --set image.tag=1.3
 kubectl rollout status deployment/quakewatch
 ```
 
@@ -233,7 +233,7 @@ Failure demo:
 kubectl scale deployment quakewatch --replicas=0
 kubectl create job --from=cronjob/quakewatch-healthcheck failing-check
 kubectl logs job/failing-check             # FAIL: service is down
-kubectl scale deployment quakewatch --replicas=1
+kubectl scale deployment quakewatch --replicas=2
 ```
 
 ### Liveness and Readiness Probes
@@ -261,7 +261,7 @@ kubectl get pods -w
 kubectl describe pod -l app.kubernetes.io/name=quakewatch
 
 # Restore normal settings
-helm upgrade quakewatch ./quakewatch
+helm upgrade quakewatch ./quakewatch --reset-values
 ```
 
 ---
@@ -274,19 +274,19 @@ mkdir -p dist
 helm package ./quakewatch -d dist
 ```
 
-This creates `dist/quakewatch-<version>.tgz`, where the version comes from `Chart.yaml`. Bump `version` in `Chart.yaml` for every packaged change.
+This creates `dist/quakewatch-chart-<version>.tgz`, where the version comes from `Chart.yaml`. Bump `version` in `Chart.yaml` for every packaged change.
 
 Install from the package:
 
 ```bash
-helm install quakewatch ./dist/quakewatch-0.1.2.tgz
+helm install quakewatch ./dist/quakewatch-chart-0.2.0.tgz
 ```
 
 Inspect a package without installing it:
 
 ```bash
-helm show chart ./dist/quakewatch-0.1.2.tgz
-helm show values ./dist/quakewatch-0.1.2.tgz
+helm show chart ./dist/quakewatch-chart-0.2.0.tgz
+helm show values ./dist/quakewatch-chart-0.2.0.tgz
 ```
 
 ---
@@ -297,9 +297,9 @@ Main parameters in `quakewatch/values.yaml`:
 
 | Parameter | Description | Default |
 |---|---|---|
-| `replicaCount` | Number of pods | `1` |
+| `replicaCount` | Number of pods | `2` |
 | `image.repository` | Image name | `shlshm75/quakewatch` |
-| `image.tag` | Image tag | `1.1` |
+| `image.tag` | Image tag | `1.2` |
 | `image.pullPolicy` | Pull policy | `IfNotPresent` |
 | `service.type` | Service type | `LoadBalancer` |
 | `service.port` | Service and container port | `5000` |
@@ -308,12 +308,12 @@ Main parameters in `quakewatch/values.yaml`:
 | `healthcheck.enabled` | Create the CronJob | `true` |
 | `healthcheck.schedule` | CronJob schedule | `*/1 * * * *` |
 | `healthcheck.image` | CronJob image | `curlimages/curl:8.10.1` |
-| `resources` | CPU and memory requests/limits | see `values.yaml` |
+| `resources` | CPU and memory requests/limits | `{}` (not set) |
 
 Override at install time:
 
 ```bash
-helm install quakewatch ./quakewatch --set replicaCount=2 --set healthcheck.schedule="*/5 * * * *"
+helm install quakewatch ./quakewatch --set replicaCount=3 --set healthcheck.schedule="*/5 * * * *"
 ```
 
 ---
@@ -362,7 +362,7 @@ kubectl get all
 ## Migration Notes
 
 - **Before:** the app ran with Docker Compose (`docker-compose.yml`, image `shlshm75/quakewatch:1.0`, port 5000).
-- **Now:** the app runs on Kubernetes, packaged as a Helm chart (`quakewatch/`), image `shlshm75/quakewatch:1.1`.
+- **Now:** the app runs on Kubernetes, packaged as a Helm chart (`quakewatch/`), image `shlshm75/quakewatch:1.2`.
 - Changes made for Kubernetes: `/health`-based probes, an in-cluster CronJob health check, and a Service exposing port 5000.
 
 ### Possible improvements
