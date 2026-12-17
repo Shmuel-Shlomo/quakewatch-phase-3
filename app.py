@@ -51,7 +51,7 @@ def create_app():
 
 
 
-        usage_logger.info(f"{request.remote_addr} - {request.method} {request.url}")
+        usage_logger.info(f"{request.remote_addr} - {request.method} {request.url}")  # pylint: disable=logging-fstring-interpolation
 
     # Register our blueprint
     flask_app.register_blueprint(dashboard_blueprint)
