@@ -1,0 +1,30 @@
+{{- if .Values.healthcheck.enabled }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "quakewatch.fullname" . }}-healthcheck
+  labels:
+    {{- include "quakewatch.labels" . | nindent 4 }}
+spec:
+  schedule: {{ .Values.healthcheck.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 30
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: healthcheck
+              image: {{ .Values.healthcheck.image | quote }}
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  echo "Checking http://{{ include "quakewatch.fullname" . }}:{{ .Values.service.port }}/health"
+                  curl -fsS --max-time 5 http://{{ include "quakewatch.fullname" . }}:{{ .Values.service.port }}/health \
+                    && echo "OK: service is up" \
+                    || { echo "FAIL: service is down"; exit 1; }
+{{- end }}
