@@ -34,6 +34,23 @@ def create_app():
     @flask_app.before_request
     def log_request_info():
         from flask import request
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
         usage_logger.info(f"{request.remote_addr} - {request.method} {request.url}")
 
     # Register our blueprint
