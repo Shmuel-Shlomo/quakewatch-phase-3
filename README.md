@@ -124,6 +124,26 @@ docker push shlshm75/quakewatch:1.2
 
 ---
 
+## CI/CD with GitHub Actions
+
+| Workflow | File | Runs on | What it does |
+|---|---|---|---|
+| CI | `.github/workflows/ci.yml` | Every push to non-main branches | Runs pylint (errors and warnings) and builds the Docker image |
+| CD | `.github/workflows/cd.yml` | Every merged pull request to `main` | Builds the image and pushes it to Docker Hub |
+
+Required repository secrets: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`.
+
+Images are tagged `latest` and with the merge commit SHA.
+
+### Workflow for a change
+
+1. Create a branch: `git switch -c feature/my-change`
+2. Commit and push, which runs CI
+3. Open a pull request to `main`
+4. Merge it after CI passes, which runs CD
+
+---
+
 ## Deploy with Helm
 
 ```bash
