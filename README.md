@@ -1,6 +1,7 @@
 # QuakeWatch
 
 QuakeWatch is a Flask web dashboard that shows earthquake activity using live data from the [USGS Earthquake API](https://earthquake.usgs.gov/fdsnws/event/1/). It was originally run with Docker Compose and has been migrated to **Kubernetes**, packaged and deployed with **Helm** on **Docker Desktop**.
+![CI](https://github.com/Shmuel-Shlomo/quakewatch-phase-3/actions/workflows/ci.yml/badge.svg)
 
 ## Table of Contents
 
@@ -9,16 +10,17 @@ QuakeWatch is a Flask web dashboard that shows earthquake activity using live da
 3. [Project Structure](#project-structure)
 4. [Prerequisites](#prerequisites)
 5. [Build the Docker Image](#build-the-docker-image)
-6. [Deploy with Helm](#deploy-with-helm)
-7. [Accessing the Application](#accessing-the-application)
-8. [Kubernetes Resources](#kubernetes-resources)
-9. [Advanced Concepts: CronJob and Probes](#advanced-concepts-cronjob-and-probes)
-10. [Helm Packaging](#helm-packaging)
-11. [Configuration Reference](#configuration-reference)
-12. [Useful Commands](#useful-commands)
-13. [Troubleshooting](#troubleshooting)
-14. [Cleanup](#cleanup)
-15. [Migration Notes](#migration-notes)
+6. [CI/CD with GitHub Actions](#cicd-with-github-actions)
+7. [Deploy with Helm](#deploy-with-helm)
+8. [Accessing the Application](#accessing-the-application)
+9. [Kubernetes Resources](#kubernetes-resources)
+10. [Advanced Concepts: CronJob and Probes](#advanced-concepts-cronjob-and-probes)
+11. [Helm Packaging](#helm-packaging)
+12. [Configuration Reference](#configuration-reference)
+13. [Useful Commands](#useful-commands)
+14. [Troubleshooting](#troubleshooting)
+15. [Cleanup](#cleanup)
+16. [Migration Notes](#migration-notes)
 
 ---
 
@@ -67,6 +69,10 @@ CronJob (every minute) --> curl http://quakewatch:5000/health  (from inside the 
 ├── Dockerfile
 ├── .dockerignore
 ├── .gitignore
+├── .github/
+│   └── workflows/
+│       ├── ci.yml           # pylint + Docker build (non-main branches)
+│       └── cd.yml           # build and push image (merged PRs to main)
 ├── README.md
 ├── app.py                   # Flask application factory
 ├── dashboard.py             # Routes (blueprint)
@@ -84,7 +90,7 @@ CronJob (every minute) --> curl http://quakewatch:5000/health  (from inside the 
 │       ├── service.yaml
 │       ├── cronjob.yaml
 │       └── ...
-└── dist/                    # Packaged charts (*.tgz)
+└── dist/                    # Packaged charts (*.tgz, not committed)
 ```
 
 > The Flask `templates/` folder (Jinja) and the Helm `quakewatch/templates/` folder (Go templates) are different things. Keep them separate, and always run Helm with the chart path (`./quakewatch`), never `helm lint .` from the project root.
@@ -121,6 +127,27 @@ Docker Desktop's Kubernetes can use locally built images, so a push is not neede
 ```bash
 docker push shlshm75/quakewatch:1.2
 ```
+> The CD workflow pushes `latest` and a commit-SHA tag. Version tags such as `1.2` are pushed manually.
+
+---
+
+## CI/CD with GitHub Actions
+
+| Workflow | File | Runs on | What it does |
+|---|---|---|---|
+| CI | `.github/workflows/ci.yml` | Every push to non-main branches | Runs pylint (errors and warnings) and builds the Docker image |
+| CD | `.github/workflows/cd.yml` | Every merged pull request to `main` | Builds the image and pushes it to Docker Hub |
+
+Required repository secrets: `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`.
+
+Images are tagged `latest` and with the merge commit SHA.
+
+### Workflow for a change
+
+1. Create a branch: `git switch -c feature/my-change`
+2. Commit and push, which runs CI
+3. Open a pull request to `main`
+4. Merge it after CI passes, which runs CD
 
 ---
 
@@ -291,6 +318,23 @@ helm show values ./dist/quakewatch-chart-0.2.0.tgz
 
 ---
 
+### Publish the chart to Docker Hub
+
+The chart is stored as an OCI artifact in Docker Hub. It is named `quakewatch-chart` so it does not collide with the `quakewatch` image.
+
+```bash
+helm registry login registry-1.docker.io -u shlshm75
+helm push dist/quakewatch-chart-0.2.0.tgz oci://registry-1.docker.io/shlshm75
+```
+
+Install directly from Docker Hub:
+
+```bash
+helm upgrade --install quakewatch oci://registry-1.docker.io/shlshm75/quakewatch-chart --version 0.2.0
+```
+
+---
+
 ## Configuration Reference
 
 Main parameters in `quakewatch/values.yaml`:
@@ -346,6 +390,7 @@ helm get manifest quakewatch
 | `port-forward` says address already in use | The LoadBalancer already uses port 5000, so port-forward is not needed. |
 | `helm lint` says `values.yaml` is missing | Restore it with `helm show values ./dist/<package>.tgz > quakewatch/values.yaml`. |
 | CronJob pods show `Error` | The service is down or unhealthy. Read `kubectl logs job/<job-name>`. |
+| CI fails on the pylint step | Run `pylint --disable=C,R $(git ls-files '*.py')` locally (inside the virtual environment) and fix the reported lines. |
 
 ---
 
