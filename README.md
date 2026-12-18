@@ -1,6 +1,7 @@
 # QuakeWatch
 
 QuakeWatch is a Flask web dashboard that shows earthquake activity using live data from the [USGS Earthquake API](https://earthquake.usgs.gov/fdsnws/event/1/). It was originally run with Docker Compose and has been migrated to **Kubernetes**, packaged and deployed with **Helm** on **Docker Desktop**.
+![CI](https://github.com/Shmuel-Shlomo/quakewatch-phase-3/actions/workflows/ci.yml/badge.svg)
 
 ## Table of Contents
 
